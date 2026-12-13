@@ -19,4 +19,4 @@ def test_names_and_numbers(monkeypatch):
 
 def test_empty_and_invalid(monkeypatch):
     assert parse(monkeypatch, "") == set()
-    assert parse(monkeypatch, " , NO_SUCH_APP, 7x") == set()
+    assert parse(monkeypatch, " , NO_SUCH_APP, 7x, 999") == set()

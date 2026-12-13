@@ -58,7 +58,9 @@ def _parse_skip_portnums():
             continue
         try:
             # Port names as in the protobufs (MAP_REPORT_APP) or their numbers (73).
-            skip_portnums.add(int(value, 0) if value[0].isdigit() else PortNum.Value(value))
+            port = int(value, 0) if value[0].isdigit() else PortNum.Value(value)
+            PortNum.Name(port)  # ValueError for numbers that are no known port
+            skip_portnums.add(port)
         except ValueError:
             logger.warning("Invalid port in mqtt.skip_portnums: %s", value)
     return skip_portnums
@@ -123,7 +125,9 @@ def _parse_secondary_keys():
 SKIP_NODE_IDS = _parse_skip_node_ids()
 SKIP_PORTNUMS = _parse_skip_portnums()
 if SKIP_PORTNUMS:
-    logger.info("Skipping packet types: %s", ", ".join(PortNum.Name(p) for p in sorted(SKIP_PORTNUMS)))
+    logger.info(
+        "Skipping packet types: %s", ", ".join(PortNum.Name(p) for p in sorted(SKIP_PORTNUMS))
+    )
 SECONDARY_KEYS = _parse_secondary_keys()
 
 logger.info("Primary key: %s", PRIMARY_KEY)
