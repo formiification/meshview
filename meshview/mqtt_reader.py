@@ -10,6 +10,7 @@ from google.protobuf.message import DecodeError
 
 from meshtastic.protobuf.mesh_pb2 import Data
 from meshtastic.protobuf.mqtt_pb2 import ServiceEnvelope
+from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview.config import CONFIG
 
 # Meshtastic's well-known default PSK, i.e. the expansion of the single byte PSK index 1.
@@ -47,6 +48,20 @@ def _parse_skip_node_ids():
         except (TypeError, ValueError):
             logger.warning("Invalid node id in mqtt.skip_node_ids: %s", value)
     return skip_ids
+
+
+def _parse_skip_portnums():
+    raw_value = str(CONFIG.get("mqtt", {}).get("skip_portnums", "") or "")
+    skip_portnums = set()
+    for value in (v.strip() for v in raw_value.split(",")):
+        if not value:
+            continue
+        try:
+            # Port names as in the protobufs (MAP_REPORT_APP) or their numbers (73).
+            skip_portnums.add(int(value, 0) if value[0].isdigit() else PortNum.Value(value))
+        except ValueError:
+            logger.warning("Invalid port in mqtt.skip_portnums: %s", value)
+    return skip_portnums
 
 
 def _strip_quotes(value):
@@ -106,6 +121,9 @@ def _parse_secondary_keys():
 
 
 SKIP_NODE_IDS = _parse_skip_node_ids()
+SKIP_PORTNUMS = _parse_skip_portnums()
+if SKIP_PORTNUMS:
+    logger.info("Skipping packet types: %s", ", ".join(PortNum.Name(p) for p in sorted(SKIP_PORTNUMS)))
 SECONDARY_KEYS = _parse_secondary_keys()
 
 logger.info("Primary key: %s", PRIMARY_KEY)
@@ -197,6 +215,10 @@ async def get_topic_envelopes(mqtt_server, mqtt_port, topics, mqtt_user, mqtt_pa
 
                     # Skip packets from configured node IDs
                     if getattr(envelope.packet, "from", None) in SKIP_NODE_IDS:
+                        continue
+
+                    # Skip configured packet types (e.g. MAP_REPORT_APP)
+                    if envelope.packet.decoded.portnum in SKIP_PORTNUMS:
                         continue
 
                     msg_count += 1
